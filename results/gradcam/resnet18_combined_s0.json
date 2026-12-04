@@ -1,0 +1,26 @@
+{
+  "run": "resnet18_combined_s0",
+  "model": "resnet18",
+  "aug": "combined",
+  "seed": 0,
+  "n": 379,
+  "testset": "clean",
+  "mask_dir": "data/masks_sam_test",
+  "accuracy_on_these_images": 0.8944591029023746,
+  "share_on_object": 0.4864308824629735,
+  "object_area": 0.3349483170164504,
+  "share_minus_area": 0.15148256544652314,
+  "share_on_object_correct": 0.48690158864782235,
+  "share_on_object_wrong": 0.482441647546379,
+  "share_minus_area_by_class": {
+    "cardboard": 0.0932867384100093,
+    "glass": 0.22160600504576047,
+    "metal": 0.22718395897906968,
+    "paper": 0.049851133520841674,
+    "plastic": 0.211190061130019,
+    "trash": 0.06945520196100599
+  },
+  "sanity_rank_corr": 0.2833240309698151,
+  "sanity_rank_corr_std": 0.18088249401230772,
+  "sanity_passed": true
+}

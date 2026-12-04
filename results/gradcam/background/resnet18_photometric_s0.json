@@ -1,0 +1,26 @@
+{
+  "run": "resnet18_photometric_s0",
+  "model": "resnet18",
+  "aug": "photometric",
+  "seed": 0,
+  "n": 379,
+  "testset": "background",
+  "mask_dir": "data/masks_sam_test",
+  "accuracy_on_these_images": 0.5461741424802111,
+  "share_on_object": 0.4185560292085148,
+  "object_area": 0.3349483170164504,
+  "share_minus_area": 0.08360771219206442,
+  "share_on_object_correct": 0.4631748449247199,
+  "share_on_object_wrong": 0.36485780331750056,
+  "share_minus_area_by_class": {
+    "cardboard": 0.04907106775745733,
+    "glass": 0.10405207177155383,
+    "metal": 0.11269921932729585,
+    "paper": 0.05831479076970527,
+    "plastic": 0.09055623125108408,
+    "trash": 0.11074043829615143
+  },
+  "sanity_rank_corr": 0.26618857919308647,
+  "sanity_rank_corr_std": 0.18330550345843769,
+  "sanity_passed": true
+}

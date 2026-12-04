@@ -1,0 +1,75 @@
+{
+  "masks_dir": "data/masks_sam_bad",
+  "sam_model": "vit_h",
+  "n": 337,
+  "fixed": 337,
+  "still_bad": 0,
+  "by_attempt": {
+    "box+point": 328,
+    "box+point (2nd choice)": 8,
+    "point only": 1,
+    "still_bad": 0
+  },
+  "by_class": {
+    "cardboard": {
+      "n": 187,
+      "fixed": 187,
+      "still_bad": 0
+    },
+    "glass": {
+      "n": 30,
+      "fixed": 30,
+      "still_bad": 0
+    },
+    "metal": {
+      "n": 24,
+      "fixed": 24,
+      "still_bad": 0
+    },
+    "paper": {
+      "n": 46,
+      "fixed": 46,
+      "still_bad": 0
+    },
+    "plastic": {
+      "n": 44,
+      "fixed": 44,
+      "still_bad": 0
+    },
+    "trash": {
+      "n": 6,
+      "fixed": 6,
+      "still_bad": 0
+    }
+  },
+  "threshold_was_flagged": 337,
+  "iou_with_threshold_mean": 0.34243679525222553,
+  "iou_with_threshold_below_0.8": 330,
+  "rejected_after_visual_check": [
+    "cardboard/cardboard171.jpg",
+    "cardboard/cardboard22.jpg",
+    "metal/metal165.jpg",
+    "metal/metal166.jpg",
+    "metal/metal214.jpg",
+    "metal/metal234.jpg",
+    "metal/metal250.jpg",
+    "metal/metal295.jpg",
+    "metal/metal6.jpg",
+    "paper/paper181.jpg",
+    "paper/paper292.jpg",
+    "paper/paper57.jpg",
+    "paper/paper589.jpg",
+    "plastic/plastic10.jpg",
+    "plastic/plastic11.jpg",
+    "plastic/plastic13.jpg",
+    "plastic/plastic150.jpg",
+    "plastic/plastic153.jpg",
+    "plastic/plastic154.jpg",
+    "plastic/plastic2.jpg",
+    "plastic/plastic3.jpg",
+    "plastic/plastic482.jpg",
+    "plastic/plastic78.jpg",
+    "plastic/plastic9.jpg"
+  ],
+  "fixed_after_visual_check": 314
+}
