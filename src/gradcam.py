@@ -12,6 +12,8 @@ Grad-CAM maps and how much of each map falls on the object.
     python src/gradcam.py --all --testset background --mask-dir data/masks_sam_test
     python src/gradcam.py --compare checkpoints/resnet18_none_s0.pt checkpoints/resnet18_background_s0.pt \
                                     checkpoints/resnet18_combined_s0.pt --mask-dir data/masks_sam_test
+    python src/gradcam.py --summary      # mean ± std over seeds: results/gradcam_summary.md/.csv,
+                                         # results/plots/gradcam_share.png
 
 Saves results/gradcam/<run>.json and results/gradcam/<run>_examples.png for the clean test set,
 and results/gradcam/<testset>/<run>.json (+ examples) for a modified test set.
@@ -235,6 +237,107 @@ def compare_figure(ckpt_paths, mask_dir=None, testsets=("clean", "background"), 
     print(f"Saved {out}")
 
 
+# ---------------------------------------------------------------- summary over seeds (--summary)
+COLS = ["share_on_object", "object_area", "share_minus_area", "share_on_object_correct",
+        "share_on_object_wrong", "accuracy_on_these_images", "sanity_rank_corr"]
+
+
+def load():
+    import json
+    import pandas as pd
+    rows = []
+    for f in sorted((RESULTS_DIR / "gradcam").rglob("*.json")):
+        r = json.loads(f.read_text())
+        if "share_on_object" not in r:
+            continue
+        r.setdefault("testset", "clean")
+        rows.append(r)
+    return pd.DataFrame(rows)
+
+
+def fmt(m, s, pct=True):
+    import pandas as pd
+    k = 100 if pct else 1
+    if pd.isna(m):
+        return "–"
+    return f"{m * k:.1f} ± {0 if pd.isna(s) else s * k:.1f}" if pct else f"{m:.2f} ± {0 if pd.isna(s) else s:.2f}"
+
+
+def summary():
+    """Mean ± std over seeds of every results/gradcam JSON -> results/gradcam_summary.md/.csv + plot."""
+    import pandas as pd
+    from config import AUGMENTATIONS, MODELS
+    df = load()
+    if df.empty:
+        raise SystemExit("No Grad-CAM results yet. Run src/gradcam.py first.")
+    cols = [c for c in COLS if c in df]
+    g = df.groupby(["model", "aug", "testset"])[cols].agg(["mean", "std", "count"])
+    g.columns = [f"{a}_{b}" for a, b in g.columns]
+    g = g.reset_index()
+    g["model"] = pd.Categorical(g["model"], MODELS, ordered=True)
+    g["aug"] = pd.Categorical(g["aug"], AUGMENTATIONS, ordered=True)
+    g = g.sort_values(["testset", "model", "aug"])
+    g.to_csv(RESULTS_DIR / "gradcam_summary.csv", index=False)
+
+    md = ["# Grad-CAM results (mean ± std over seeds)", "",
+          "share = % of the Grad-CAM map inside the object mask; area = % of the image the object covers;",
+          "share − area > 0 means the model looks at the object more than chance.", ""]
+    for ts, sub in g.groupby("testset", sort=False):
+        t = pd.DataFrame({
+            "model": sub["model"].astype(str), "aug": sub["aug"].astype(str),
+            "seeds": sub["share_on_object_count"].astype(int),
+            "accuracy": [fmt(m, s) for m, s in zip(sub["accuracy_on_these_images_mean"], sub["accuracy_on_these_images_std"])],
+            "share on object": [fmt(m, s) for m, s in zip(sub["share_on_object_mean"], sub["share_on_object_std"])],
+            "object area": [fmt(m, s) for m, s in zip(sub["object_area_mean"], sub["object_area_std"])],
+            "share − area": [fmt(m, s) for m, s in zip(sub["share_minus_area_mean"], sub["share_minus_area_std"])],
+            "share (correct)": [fmt(m, s) for m, s in zip(sub["share_on_object_correct_mean"], sub["share_on_object_correct_std"])],
+            "share (wrong)": [fmt(m, s) for m, s in zip(sub["share_on_object_wrong_mean"], sub["share_on_object_wrong_std"])],
+        })
+        if "sanity_rank_corr_mean" in sub:
+            t["sanity |ρ|"] = [fmt(m, s, pct=False) for m, s in zip(sub["sanity_rank_corr_mean"], sub["sanity_rank_corr_std"])]
+        md += [f"## Test images: {ts}", "", t.to_markdown(index=False), ""]
+
+    if "sanity_passed" in df:
+        s = df.dropna(subset=["sanity_passed"])
+        md += ["## Randomization sanity check", "",
+               f"{int(s['sanity_passed'].sum())} of {len(s)} runs passed (mean |Spearman ρ| between trained and "
+               f"random-weight maps below 0.5).", ""]
+        failed = s[~s["sanity_passed"].astype(bool)]
+        if len(failed):
+            md += ["Failed: " + ", ".join(f"{r.run} [{r.testset}] ρ={r.sanity_rank_corr:.2f}" for r in failed.itertuples()), ""]
+    (RESULTS_DIR / "gradcam_summary.md").write_text("\n".join(md))
+    print("\n".join(md))
+
+    plot(g)
+
+
+def plot(g):
+    import matplotlib.pyplot as plt
+    from config import AUGMENTATIONS, MODELS
+    models = [m for m in MODELS if m in set(g["model"].astype(str))]
+    testsets = sorted(set(g["testset"]), key=lambda t: (t != "clean", t))   # clean first
+    fig, axes = plt.subplots(1, len(models), figsize=(6.5 * len(models), 4), squeeze=False)
+    for ax, m in zip(axes[0], models):
+        sub = g[g["model"].astype(str) == m]
+        mean = sub.pivot(index="aug", columns="testset", values="share_minus_area_mean") * 100
+        std = sub.pivot(index="aug", columns="testset", values="share_minus_area_std").fillna(0) * 100
+        order = [a for a in AUGMENTATIONS if a in mean.index]
+        mean, std = mean.reindex(order)[testsets], std.reindex(order)[testsets]
+        mean.plot.bar(ax=ax, yerr=std, rot=30, capsize=3)
+        ax.set_title(m)
+        ax.set_xlabel("training augmentation")
+        ax.set_ylabel("share on object − object area (pts)")
+        ax.axhline(0, color="black", lw=0.8)
+        ax.grid(axis="y", alpha=0.3)
+        ax.legend(title="test images", fontsize=8)
+    plt.tight_layout()
+    out = RESULTS_DIR / "plots" / "gradcam_share.png"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    plt.savefig(out, dpi=150)
+    plt.close()
+    print(f"Saved {out}")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("checkpoints", nargs="*")
@@ -244,7 +347,11 @@ def main():
     ap.add_argument("--testset", default="clean")
     ap.add_argument("--mask-dir", default=None, help="e.g. data/masks_sam_test")
     ap.add_argument("--compare", action="store_true", help="make results/gradcam/compare.png from the given checkpoints")
+    ap.add_argument("--summary", action="store_true", help="tables + plot over seeds from results/gradcam/")
     args = ap.parse_args()
+    if args.summary:
+        summary()
+        return
 
     mask_dir = None
     if args.mask_dir:
